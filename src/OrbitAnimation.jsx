@@ -35,42 +35,51 @@ export default function OrbitAnimation({ asteroidPosition }) {
       // Phase 1: Launch from Earth surface to orbit
       setPhase('launch')
       const progress = totalTime / launchDuration
-      const angle = progress * Math.PI * 2
+      // Start at the point facing the asteroid and spiral up to orbit
       const radius = earthRadius + (earthOrbitRadius - earthRadius) * progress
+      // Small angular motion during launch (quarter circle)
+      const angle = progress * Math.PI * 0.25
       
       satelliteRef.current.position.x = Math.cos(angle) * radius
       satelliteRef.current.position.y = Math.sin(angle) * radius
       satelliteRef.current.position.z = 0
       
     } else if (totalTime < launchDuration + transferDuration) {
-      // Phase 2: Transfer orbit to asteroid
+      // Phase 2: Hohmann transfer orbit to asteroid
       setPhase('transfer')
       const progress = (totalTime - launchDuration) / transferDuration
       
-      // Elliptical transfer orbit (simplified Hohmann-like transfer)
-      const angle = progress * Math.PI // Half ellipse
-      const semiMajorAxis = (earthOrbitRadius + asteroidDistance) / 2
-      const semiMinorAxis = semiMajorAxis * 0.7
+      // Proper Hohmann transfer ellipse
+      // The periapsis (closest point) is at Earth orbit radius
+      // The apoapsis (farthest point) is at asteroid distance
+      const periapsis = earthOrbitRadius
+      const apoapsis = asteroidDistance
+      const semiMajorAxis = (periapsis + apoapsis) / 2
+      const eccentricity = (apoapsis - periapsis) / (apoapsis + periapsis)
       
-      // Position along elliptical path
-      const x = semiMajorAxis * Math.cos(angle) - (semiMajorAxis - earthOrbitRadius)
-      const y = semiMinorAxis * Math.sin(angle)
+      // Parametric angle for ellipse (0 to π for half orbit)
+      const angle = progress * Math.PI
       
-      // Rotate to align with asteroid position
-      const targetAngle = Math.atan2(asteroidPosition[1], asteroidPosition[0])
-      const cosRot = Math.cos(targetAngle)
-      const sinRot = Math.sin(targetAngle)
+      // Polar equation: r = a(1-e²)/(1+e*cos(θ))
+      const r = (semiMajorAxis * (1 - eccentricity * eccentricity)) / 
+                (1 + eccentricity * Math.cos(angle))
       
-      satelliteRef.current.position.x = x * cosRot - y * sinRot
-      satelliteRef.current.position.y = x * sinRot + y * cosRot
+      // Convert to Cartesian coordinates
+      const ellipseX = r * Math.cos(angle)
+      const ellipseY = r * Math.sin(angle)
+      
+      // Center the ellipse properly (shift to place Earth at periapsis)
+      const centerOffset = semiMajorAxis - periapsis
+      
+      satelliteRef.current.position.x = ellipseX + centerOffset
+      satelliteRef.current.position.y = ellipseY
       satelliteRef.current.position.z = 0
       
     } else {
       // Phase 3: Orbit around asteroid
       setPhase('orbit')
       const orbitTime = totalTime - launchDuration - transferDuration
-      const orbitProgress = orbitTime / orbitDuration
-      const angle = orbitProgress * Math.PI * 4 // Multiple orbits
+      const angle = (orbitTime / orbitDuration) * Math.PI * 4 // Multiple orbits
       
       satelliteRef.current.position.x = asteroidPosition[0] + Math.cos(angle) * asteroidOrbitRadius
       satelliteRef.current.position.y = asteroidPosition[1] + Math.sin(angle) * asteroidOrbitRadius
@@ -84,20 +93,24 @@ export default function OrbitAnimation({ asteroidPosition }) {
   for (let i = 0; i <= pathSegments; i++) {
     const progress = i / pathSegments
     const angle = progress * Math.PI
-    const semiMajorAxis = (earthOrbitRadius + asteroidDistance) / 2
-    const semiMinorAxis = semiMajorAxis * 0.7
     
-    const x = semiMajorAxis * Math.cos(angle) - (semiMajorAxis - earthOrbitRadius)
-    const y = semiMinorAxis * Math.sin(angle)
+    const periapsis = earthOrbitRadius
+    const apoapsis = asteroidDistance
+    const semiMajorAxis = (periapsis + apoapsis) / 2
+    const eccentricity = (apoapsis - periapsis) / (apoapsis + periapsis)
     
-    const targetAngle = Math.atan2(asteroidPosition[1], asteroidPosition[0])
-    const cosRot = Math.cos(targetAngle)
-    const sinRot = Math.sin(targetAngle)
+    const r = (semiMajorAxis * (1 - eccentricity * eccentricity)) / 
+              (1 + eccentricity * Math.cos(angle))
+    
+    const ellipseX = r * Math.cos(angle)
+    const ellipseY = r * Math.sin(angle)
+    
+    const centerOffset = semiMajorAxis - periapsis
     
     transferPathPoints.push(
       new THREE.Vector3(
-        x * cosRot - y * sinRot,
-        x * sinRot + y * cosRot,
+        ellipseX + centerOffset,
+        ellipseY,
         0
       )
     )
