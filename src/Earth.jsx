@@ -2,6 +2,8 @@ import { useRef, useMemo } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Sphere } from '@react-three/drei'
 import * as THREE from 'three'
+import Asteroid from './Asteroid'
+import OrbitAnimation from './OrbitAnimation'
 
 // Earth Globe Component
 function EarthGlobe() {
@@ -101,15 +103,49 @@ function EarthGlobe() {
 
 // Main Earth Scene Component
 export default function Earth() {
+  const asteroidPosition = [15, 0, 0]
+  
+  // Create stars for background
+  const starsGeometry = useMemo(() => {
+    const positions = []
+    for (let i = 0; i < 5000; i++) {
+      const x = (Math.random() - 0.5) * 200
+      const y = (Math.random() - 0.5) * 200
+      const z = (Math.random() - 0.5) * 200
+      positions.push(x, y, z)
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+    return geometry
+  }, [])
+  
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#000000' }}>
-      <Canvas camera={{ position: [0, 0, 5], fov: 45 }}>
+      <Canvas camera={{ position: [0, 8, 20], fov: 50 }}>
         {/* Lighting */}
         <ambientLight intensity={0.5} />
         <pointLight position={[10, 10, 10]} intensity={1} />
+        <pointLight position={[-10, -10, -10]} intensity={0.3} />
+        
+        {/* Stars background */}
+        <points geometry={starsGeometry}>
+          <pointsMaterial
+            color="#ffffff"
+            size={0.1}
+            sizeAttenuation={true}
+            transparent={true}
+            opacity={0.8}
+          />
+        </points>
         
         {/* Earth Globe */}
         <EarthGlobe />
+        
+        {/* Asteroid */}
+        <Asteroid position={asteroidPosition} scale={0.5} />
+        
+        {/* Satellite with orbit animation */}
+        <OrbitAnimation asteroidPosition={asteroidPosition} />
         
         {/* Controls for user interaction - rotate, zoom, pan */}
         <OrbitControls
